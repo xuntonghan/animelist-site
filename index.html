@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>追番清单</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f5f5f0; color: #1a1a1a; min-height: 100vh; }
+  .top { background: #fff; border-bottom: 1px solid #e8e8e0; padding: 1.2rem 2rem; display: flex; align-items: center; justify-content: space-between; }
+  .top h1 { font-size: 20px; font-weight: 600; letter-spacing: 0.05em; }
+  .top-stats { display: flex; gap: 12px; font-size: 13px; color: #888; }
+  .top-stats span { background: #f5f5f0; border-radius: 20px; padding: 4px 14px; }
+  .top-stats b { color: #1a1a1a; }
+  .main { max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+
+  .add-card { background: #fff; border-radius: 12px; border: 1px solid #e8e8e0; padding: 1.2rem 1.5rem; margin-bottom: 1.5rem; }
+  .add-card h2 { font-size: 14px; font-weight: 500; color: #888; margin-bottom: 1rem; }
+  .form-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .form-row input, .form-row select { flex: 1; padding: 9px 12px; border: 1px solid #e0e0d8; border-radius: 8px; font-size: 14px; background: #fafafa; color: #1a1a1a; outline: none; transition: border 0.15s; }
+  .form-row input:focus, .form-row select:focus { border-color: #aaa; background: #fff; }
+  .btn { padding: 9px 20px; border-radius: 8px; border: 1px solid #e0e0d8; background: #1a1a1a; color: #fff; font-size: 14px; cursor: pointer; white-space: nowrap; transition: opacity 0.15s; }
+  .btn:hover { opacity: 0.8; }
+  .btn-ghost { background: transparent; color: #1a1a1a; }
+  .btn-ghost:hover { background: #f5f5f0; opacity: 1; }
+
+  .toolbar { display: flex; gap: 8px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .toolbar input { flex: 1; min-width: 160px; padding: 8px 12px; border: 1px solid #e0e0d8; border-radius: 8px; font-size: 14px; background: #fff; color: #1a1a1a; outline: none; }
+  .toolbar input:focus { border-color: #aaa; }
+  .filter-btn { padding: 7px 16px; border-radius: 20px; border: 1px solid #e0e0d8; background: #fff; color: #888; font-size: 13px; cursor: pointer; transition: all 0.15s; }
+  .filter-btn.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .item { background: #fff; border: 1px solid #e8e8e0; border-radius: 10px; padding: 1rem 1.25rem; display: flex; align-items: center; gap: 12px; transition: opacity 0.2s; }
+  .item.done-item { opacity: 0.5; }
+  .check { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #ccc; background: transparent; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: transparent; transition: all 0.15s; }
+  .check.on { background: #2d7a4f; border-color: #2d7a4f; color: #fff; }
+  .info { flex: 1; min-width: 0; }
+  .cn { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .en { font-size: 12px; color: #aaa; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { display: inline-block; font-size: 11px; padding: 2px 9px; border-radius: 20px; margin-left: 6px; vertical-align: middle; }
+  .tag-plan { background: #f0f0ea; color: #888; }
+  .tag-watching { background: #e8f0fc; color: #3a6abf; }
+  .tag-done { background: #e8f5ee; color: #2d7a4f; }
+  .date { font-size: 12px; color: #bbb; flex-shrink: 0; }
+  .del { background: transparent; border: none; color: #ccc; font-size: 18px; cursor: pointer; padding: 4px 8px; border-radius: 6px; line-height: 1; transition: all 0.15s; }
+  .del:hover { color: #e04040; background: #fdf0f0; }
+  .empty { text-align: center; padding: 3rem; color: #bbb; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>🎬 追番清单</h1>
+  <div class="top-stats">
+    <span>共 <b id="total">0</b> 部</span>
+    <span>看完 <b id="doneCount">0</b> 部</span>
+    <span>在看 <b id="watchingCount">0</b> 部</span>
+  </div>
+</div>
+
+<div class="main">
+  <div class="add-card">
+    <h2>添加新番剧</h2>
+    <div class="form-row">
+      <input id="inputCN" placeholder="中文名（必填）" />
+      <input id="inputEN" placeholder="英文名（选填）" />
+    </div>
+    <div class="form-row">
+      <select id="inputStatus">
+        <option value="plan">想看</option>
+        <option value="watching">在看</option>
+        <option value="done">看完</option>
+      </select>
+      <button class="btn" onclick="addAnime()">+ 添加</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <input id="searchInput" placeholder="搜索番名（中文或英文）..." oninput="render()" />
+    <button class="filter-btn active" onclick="setFilter('all',this)">全部</button>
+    <button class="filter-btn" onclick="setFilter('plan',this)">想看</button>
+    <button class="filter-btn" onclick="setFilter('watching',this)">在看</button>
+    <button class="filter-btn" onclick="setFilter('done',this)">看完</button>
+  </div>
+
+  <div class="list" id="list"></div>
+</div>
+
+<script>
+let filter = 'all';
+let data = JSON.parse(localStorage.getItem('animeList') || '[]');
+
+function save() {
+  localStorage.setItem('animeList', JSON.stringify(data));
+}
+
+function addAnime() {
+  const cn = document.getElementById('inputCN').value.trim();
+  const en = document.getElementById('inputEN').value.trim();
+  const status = document.getElementById('inputStatus').value;
+  if (!cn) { document.getElementById('inputCN').focus(); return; }
+  data.unshift({ id: Date.now(), cn, en, status, date: new Date().toLocaleDateString('zh-CN') });
+  document.getElementById('inputCN').value = '';
+  document.getElementById('inputEN').value = '';
+  save(); render();
+}
+
+function toggleDone(id) {
+  const item = data.find(d => d.id === id);
+  if (!item) return;
+  item.status = item.status === 'done' ? 'plan' : 'done';
+  save(); render();
+}
+
+function deleteAnime(id) {
+  if (!confirm('确认删除这部番剧？')) return;
+  data = data.filter(d => d.id !== id);
+  save(); render();
+}
+
+function setFilter(f, btn) {
+  filter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+function render() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  let list = data;
+  if (q) list = list.filter(d => d.cn.toLowerCase().includes(q) || d.en.toLowerCase().includes(q));
+  if (filter !== 'all') list = list.filter(d => d.status === filter);
+
+  document.getElementById('total').textContent = data.length;
+  document.getElementById('doneCount').textContent = data.filter(d => d.status === 'done').length;
+  document.getElementById('watchingCount').textContent = data.filter(d => d.status === 'watching').length;
+
+  const tagMap = { plan:'想看', watching:'在看', done:'看完' };
+  const tagClass = { plan:'tag-plan', watching:'tag-watching', done:'tag-done' };
+  const el = document.getElementById('list');
+  if (!list.length) {
+    el.innerHTML = '<div class="empty">没有找到相关番剧～</div>';
+    return;
+  }
+  el.innerHTML = list.map(d => `
+    <div class="item ${d.status==='done'?'done-item':''}">
+      <button class="check ${d.status==='done'?'on':''}" onclick="toggleDone(${d.id})">✓</button>
+      <div class="info">
+        <div class="cn">${d.cn}<span class="tag ${tagClass[d.status]}">${tagMap[d.status]}</span></div>
+        ${d.en ? `<div class="en">${d.en}</div>` : ''}
+      </div>
+      <div class="date">${d.date}</div>
+      <button class="del" onclick="deleteAnime(${d.id})">×</button>
+    </div>
+  `).join('');
+}
+
+document.getElementById('inputCN').addEventListener('keydown', e => { if(e.key==='Enter') addAnime(); });
+document.getElementById('inputEN').addEventListener('keydown', e => { if(e.key==='Enter') addAnime(); });
+
+render();
+</script>
+</body>
+</html>
